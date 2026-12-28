@@ -21,7 +21,7 @@ export function createWallMenu() {
       },
     ],
     embed: {
-      url: "/wall-menu.html",
+      url: `${import.meta.env.BASE_URL}wall-menu.html`,
       height: 82,
     },
   });

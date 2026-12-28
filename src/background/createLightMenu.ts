@@ -74,7 +74,7 @@ export function createLightMenu() {
       },
     ],
     embed: {
-      url: "/menu.html",
+      url: `${import.meta.env.BASE_URL}menu.html`,
       height: 271,
     },
   });
