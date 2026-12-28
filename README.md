@@ -20,6 +20,16 @@ as separate scenes.
 This replaces the official Dynamic Fog extension and uses the same saved data, so
 existing walls and lights carry over. Do not enable both in the same room.
 
+## Install
+
+In Owlbear Rodeo, open **Extensions**, choose **Add Custom Extension**, and paste:
+
+```
+https://turnerstevensmarshall.github.io/dynamic-fog-elevation/manifest.json
+```
+
+Turn off the official Dynamic Fog first. Every push to `main` rebuilds the site.
+
 ## License
 
 GNU GPLv3
