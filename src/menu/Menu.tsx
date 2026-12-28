@@ -23,6 +23,8 @@ import { LightHard } from "./icons/LightHard";
 import { LightPrimary } from "./icons/LightPrimary";
 import { LightSecondary } from "./icons/LightSecondary";
 import { Rotate } from "./icons/Rotate";
+import { ElevationField } from "./util/ElevationField";
+import { getElevation } from "../util/getElevation";
 
 const SmallLabel = styled(FormLabel)({
   fontSize: "0.75rem",
@@ -117,6 +119,7 @@ function MenuControls({
     lightType: "PRIMARY",
     rotation: 0,
     ...config,
+    elevation: getElevation(config.elevation),
   };
 
   async function handleAttenuationChange(value: number) {
@@ -172,6 +175,17 @@ function MenuControls({
         const config = item.metadata[getPluginId("light")];
         if (isPlainObject(config)) {
           config.rotation = value;
+        }
+      }
+    });
+  }
+
+  async function handleElevationChange(value: number) {
+    await OBR.scene.items.updateItems(items, (items) => {
+      for (const item of items) {
+        const config = item.metadata[getPluginId("light")];
+        if (isPlainObject(config)) {
+          config.elevation = getElevation(value);
         }
       }
     });
@@ -268,6 +282,16 @@ function MenuControls({
           </ToggleButtonGroup>
         </FormControl>
       </Stack>
+      <Stack gap={1} direction="row" sx={{ mb: 2 }} alignItems="center">
+        <FormControl fullWidth>
+          <SmallLabel>Height</SmallLabel>
+          <ElevationField
+            aria-label="Height"
+            value={values.elevation}
+            onChange={handleElevationChange}
+          />
+        </FormControl>
+      </Stack>
       <Stack gap={1} direction="row" alignItems="center">
         {isHalfAngle && (
           <Button
@@ -326,6 +350,9 @@ function MenuSkeleton() {
       </Stack>
       <Stack gap={1} direction="row" sx={{ mb: 2 }} alignItems="center">
         <FormControlSkeleton />
+        <FormControlSkeleton />
+      </Stack>
+      <Stack gap={1} direction="row" sx={{ mb: 2 }} alignItems="center">
         <FormControlSkeleton />
       </Stack>
       <Skeleton

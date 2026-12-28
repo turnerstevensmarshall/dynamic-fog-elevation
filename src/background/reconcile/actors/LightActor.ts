@@ -4,6 +4,7 @@ import { Reconciler } from "../Reconciler";
 import { LightConfig } from "../../../types/LightConfig";
 import { getMetadata } from "../../../util/getMetadata";
 import { getPluginId } from "../../../util/getPluginId";
+import { getElevation } from "../../../util/getElevation";
 
 export class LightActor extends Actor {
   // ID of the current light item
@@ -90,6 +91,10 @@ export class LightActor extends Actor {
     }
     if (config.rotation !== undefined) {
       light.rotation = parent.rotation + config.rotation;
+    }
+    const elevation = getElevation(config.elevation);
+    if (light.zIndex !== elevation) {
+      light.zIndex = elevation;
     }
 
     return light;

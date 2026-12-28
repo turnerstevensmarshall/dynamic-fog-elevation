@@ -2,6 +2,24 @@
 
 An Owlbear Rodeo extension to add walls, doors and lights for a simple dynamic fog experience
 
+## Elevation
+
+This modified version adds height levels to walls and lights. Owlbear's fog engine
+compares them directly: a light or token's vision at height N is only blocked by
+walls at height N or higher. Everything starts at level 0, so existing maps behave
+exactly as before.
+
+- **Wall height:** as GM, select a wall drawing on the fog layer and open **Wall Height**.
+- **Light / vision height:** open **Light Settings** on a token or light and set **Height**.
+
+Examples: put a balcony token at level 1 so it sees over ground-floor walls (level 0),
+or raise a tower or cliff wall to level 1 so it blocks everyone below. Walls at higher
+levels block all lower lights, so separate floors with their own layouts are best kept
+as separate scenes.
+
+This replaces the official Dynamic Fog extension and uses the same saved data, so
+existing walls and lights carry over. Do not enable both in the same room.
+
 ## License
 
 GNU GPLv3

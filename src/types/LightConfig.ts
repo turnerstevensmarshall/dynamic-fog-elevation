@@ -8,4 +8,5 @@ export interface LightConfig {
   outerAngle?: number;
   lightType?: LightType;
   rotation?: number;
+  elevation?: number;
 }

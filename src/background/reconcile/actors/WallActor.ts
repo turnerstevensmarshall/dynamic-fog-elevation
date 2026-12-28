@@ -4,6 +4,10 @@ import { Reconciler } from "../Reconciler";
 import { Drawing, isDrawing } from "../../../types/Drawing";
 import { WallHelpers } from "../../util/WallHelpers";
 import { DoorReactor } from "../reactors/DoorReactor";
+import { WallConfig } from "../../../types/WallConfig";
+import { getMetadata } from "../../../util/getMetadata";
+import { getPluginId } from "../../../util/getPluginId";
+import { getElevation } from "../../../util/getElevation";
 
 export class WallActor extends Actor {
   // IDs of the current wall items
@@ -52,6 +56,7 @@ export class WallActor extends Actor {
       this.reconciler.patcher.deleteItems(...toDelete.map((wall) => wall));
     }
     // Update remaining walls
+    const elevation = this.getDrawingElevation(parent);
     for (let i = 0; i < prev.length; i++) {
       const wall = prev[i];
       const polyline = next[i];
@@ -60,10 +65,20 @@ export class WallActor extends Actor {
         (item) => {
           if (isWall(item)) {
             item.points = polyline;
+            item.zIndex = elevation;
           }
         },
       ]);
     }
+  }
+
+  private getDrawingElevation(drawing: Drawing) {
+    const config = getMetadata<WallConfig>(
+      drawing.metadata,
+      getPluginId("wall"),
+      {}
+    );
+    return getElevation(config.elevation);
   }
 
   private drawingToWalls(drawing: Drawing): Wall[] {
@@ -88,6 +103,7 @@ export class WallActor extends Actor {
       .rotation(drawing.rotation)
       .scale(drawing.scale)
       .disableAttachmentBehavior(["VISIBLE", "COPY"])
+      .zIndex(this.getDrawingElevation(drawing))
       .build();
     return wall;
   }

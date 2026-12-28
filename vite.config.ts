@@ -10,6 +10,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         menu: resolve(__dirname, "menu.html"),
+        wallMenu: resolve(__dirname, "wall-menu.html"),
         background: resolve(__dirname, "background.html"),
       },
     },

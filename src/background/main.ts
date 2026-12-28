@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import CanvasKitInit from "canvaskit-wasm/bin/full/canvaskit";
 import wasm from "canvaskit-wasm/bin/full/canvaskit.wasm?url";
 import { createLightMenu } from "./createLightMenu";
+import { createWallMenu } from "./createWallMenu";
 import { createDoorMode } from "./createDoorMode";
 import { Reconciler } from "./reconcile/Reconciler";
 import { LightReactor } from "./reconcile/reactors/LightReactor";
@@ -24,6 +25,7 @@ async function init() {
   const CanvasKit = await CanvasKitInit({ locateFile: () => wasm });
   await waitUntilOBRReady();
   createLightMenu();
+  createWallMenu();
   createLineMode();
   createDoorMode(CanvasKit);
   reconciler = new Reconciler(CanvasKit);
