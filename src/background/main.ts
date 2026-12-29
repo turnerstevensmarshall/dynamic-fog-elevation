@@ -4,6 +4,7 @@ import wasm from "canvaskit-wasm/bin/full/canvaskit.wasm?url";
 import { createLightMenu } from "./createLightMenu";
 import { createWallMenu } from "./createWallMenu";
 import { createUvttMenu } from "./createUvttMenu";
+import { createUvttAutoImport } from "./createUvttAutoImport";
 import { createDoorMode } from "./createDoorMode";
 import { Reconciler } from "./reconcile/Reconciler";
 import { LightReactor } from "./reconcile/reactors/LightReactor";
@@ -28,6 +29,7 @@ async function init() {
   createLightMenu();
   createWallMenu();
   createUvttMenu();
+  createUvttAutoImport();
   createLineMode();
   createDoorMode(CanvasKit);
   reconciler = new Reconciler(CanvasKit);

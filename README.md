@@ -33,6 +33,12 @@ the same map. If the file has a `dynamic_fog_elevation` block (arrays of levels
 parallel to `line_of_sight`, `portals`, and `lights`, plus optional
 `light_soft_edges` and `labels`), wall, door, and light heights are set too.
 
+Scenes can also be prepared ahead of time with the walls built in. Add a hidden
+item to the scene whose metadata has `rodeo.owlbear.dynamic-fog/uvtt-pending` set
+to `{ "mapName": "<map image name>", "uvtt": <UVTT data> }`. The first time a GM
+opens the scene, the import runs against that map (or the only map in the scene)
+and the item is removed.
+
 This replaces the official Dynamic Fog extension and uses the same saved data, so
 existing walls and lights carry over. Do not enable both in the same room.
 
