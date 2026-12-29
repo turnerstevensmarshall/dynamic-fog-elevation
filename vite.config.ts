@@ -39,6 +39,7 @@ export default defineConfig({
       input: {
         menu: resolve(__dirname, "menu.html"),
         wallMenu: resolve(__dirname, "wall-menu.html"),
+        uvtt: resolve(__dirname, "uvtt.html"),
         background: resolve(__dirname, "background.html"),
       },
     },

@@ -17,6 +17,22 @@ or raise a tower or cliff wall to level 1 so it blocks everyone below. Walls at 
 levels block all lower lights, so separate floors with their own layouts are best kept
 as separate scenes.
 
+## UVTT Import
+
+As GM, right-click a map image and choose **Import UVTT**, then pick a `.uvtt`,
+`.dd2vtt`, or `.df2vtt` file exported for that image. It creates:
+
+- **Walls** from `line_of_sight` and `objects_line_of_sight` as fog-layer lines.
+- **Doors** from `portals`, open or closed as the file says.
+- **Lights** from `lights` as invisible, locked markers with the file's range.
+
+Everything is attached to the map, so moving or scaling the map moves its walls.
+**Fit map grid to file** sets the image's grid size so one file square equals one
+scene square. **Replace previous import** removes items from an earlier import of
+the same map. If the file has a `dynamic_fog_elevation` block (arrays of levels
+parallel to `line_of_sight`, `portals`, and `lights`, plus optional
+`light_soft_edges` and `labels`), wall, door, and light heights are set too.
+
 This replaces the official Dynamic Fog extension and uses the same saved data, so
 existing walls and lights carry over. Do not enable both in the same room.
 
