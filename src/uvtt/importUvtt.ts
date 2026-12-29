@@ -1,7 +1,6 @@
 import OBR, {
   buildCurve,
   buildLine,
-  buildShape,
   Image,
   Item,
   Math2,
@@ -11,7 +10,14 @@ import OBR, {
 import { getPluginId } from "../util/getPluginId";
 import { getElevation } from "../util/getElevation";
 import { Door } from "../types/Door";
-import { LightConfig } from "../types/LightConfig";
+import { buildLightItem } from "./lightItems";
+import { SceneLighting } from "../background/effects/EffectsState";
+import { setSceneLighting } from "../background/createSceneLighting";
+import {
+  describeSetting,
+  parseSetting,
+  settingLighting,
+} from "../util/sceneSetting";
 
 export interface UvttFile {
   resolution: {
@@ -31,8 +37,15 @@ export interface UvttFile {
     range?: number;
     intensity?: number;
   }[];
+  environment?: {
+    ambient_light?: string;
+  };
   /** Optional per-entry levels for this extension, parallel to the arrays above */
   dynamic_fog_elevation?: {
+    /** Where and when the scene happens, e.g. "covered, night, moonlit" */
+    setting?: string;
+    /** Scene lighting: "lit" for daylight or bright interiors, "dark" otherwise */
+    lighting?: string;
     line_of_sight?: number[];
     objects_line_of_sight?: number[];
     portals?: number[];
@@ -53,6 +66,9 @@ export interface UvttOptions {
   lights: boolean;
   fitGrid: boolean;
   replace: boolean;
+  lighting: boolean;
+  /** Overrides the file's setting, e.g. from the session note */
+  setting?: string;
 }
 
 export interface UvttResult {
@@ -60,6 +76,9 @@ export interface UvttResult {
   doors: number;
   lights: number;
   removed: number;
+  sceneLighting: SceneLighting | null;
+  /** Why the scene got its lighting, e.g. "covered, moonlit night: dark" */
+  lightingReason: string | null;
 }
 
 /** Metadata key marking items created by the importer, keyed to the map */
@@ -78,6 +97,40 @@ export function parseUvtt(text: string): UvttFile {
     throw new Error("Not a UVTT file (missing resolution.map_size)");
   }
   return data as UvttFile;
+}
+
+/**
+ * Scene lighting, in order: a setting passed in (from the session note), the
+ * file's `dynamic_fog_elevation.setting`, its explicit `lighting`, and last the
+ * UVTT ambient light colour (lit when at least moderately bright).
+ */
+export function uvttLighting(
+  uvtt: UvttFile,
+  override?: string
+): { lighting: SceneLighting; reason: string } | null {
+  const extra = uvtt.dynamic_fog_elevation;
+  for (const value of [override, extra?.setting]) {
+    const setting = parseSetting(value);
+    if (setting) {
+      return { lighting: settingLighting(setting), reason: describeSetting(setting) };
+    }
+  }
+  const explicit = extra?.lighting?.toLowerCase();
+  if (explicit === "lit" || explicit === "dark") {
+    return { lighting: explicit, reason: "set in file" };
+  }
+  const hex = uvtt.environment?.ambient_light;
+  if (typeof hex !== "string" || !/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) {
+    return null;
+  }
+  // UVTT colours are AARRGGBB (or RRGGBB)
+  const rgb = hex.length === 8 ? hex.slice(2) : hex;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16) / 255);
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return {
+    lighting: luminance >= 0.35 ? "lit" : "dark",
+    reason: "file ambient light",
+  };
 }
 
 /** Image pixels per UVTT grid square, measured from the actual map image */
@@ -165,7 +218,22 @@ export async function importUvtt(
   const extra = uvtt.dynamic_fog_elevation;
   const zBase = Date.now();
   const items: Item[] = [];
-  const result: UvttResult = { walls: 0, doors: 0, lights: 0, removed };
+  const result: UvttResult = {
+    walls: 0,
+    doors: 0,
+    lights: 0,
+    removed,
+    sceneLighting: null,
+    lightingReason: null,
+  };
+  if (options.lighting) {
+    const found = uvttLighting(uvtt, options.setting);
+    if (found) {
+      result.sceneLighting = found.lighting;
+      result.lightingReason = found.reason;
+      await setSceneLighting(found.lighting);
+    }
+  }
 
   if (options.walls) {
     const groups: [Vector2[][] | undefined, number[] | undefined, string[] | undefined][] = [
@@ -244,40 +312,18 @@ export async function importUvtt(
       if (!light?.position) {
         return;
       }
-      const soft = extra?.light_soft_edges?.[index] ?? true;
-      const config: LightConfig = {
-        attenuationRadius: Math.max(light.range ?? 6, 0.5) * unitsPerGrid,
-        sourceRadius: 25,
-        falloff: soft ? 1.5 : 0.2,
-        innerAngle: 360,
-        outerAngle: 360,
-        lightType: "PRIMARY",
-      };
-      const elevation = getElevation(extra?.lights?.[index]);
-      if (elevation > 0) {
-        config.elevation = elevation;
-      }
-      // The light needs a visible host that is not on the fog layer,
-      // otherwise the host would be treated as a wall.
-      const size = Math.max(sceneDpi * 0.25, 1);
-      const host = buildShape()
-        .shapeType("CIRCLE")
-        .width(size)
-        .height(size)
-        .position(toWorld(light.position))
-        .fillOpacity(0)
-        .strokeOpacity(0)
-        .strokeWidth(0)
-        .layer("PROP")
-        .locked(true)
-        .attachedTo(map.id)
-        .name(label("UVTT Light", extra?.labels?.lights, index))
-        .metadata({
-          [UVTT_KEY]: { map: map.id },
-          [getPluginId("light")]: config,
+      items.push(
+        buildLightItem({
+          position: toWorld(light.position),
+          label: extra?.labels?.lights?.[index] || `Light ${index + 1}`,
+          customRadius: Math.max(light.range ?? 6, 0.5) * unitsPerGrid,
+          elevation: extra?.lights?.[index],
+          soft: extra?.light_soft_edges?.[index] ?? true,
+          color: (light as { color?: string }).color,
+          attachedTo: map.id,
+          metadata: { [UVTT_KEY]: { map: map.id } },
         })
-        .build();
-      items.push(host);
+      );
       result.lights++;
     });
   }

@@ -55,7 +55,9 @@ export class LightActor extends Actor {
     const base = hasLight
       ? config.attenuationRadius ?? DEFAULT_LIGHT.attenuationRadius
       : 0;
-    const radius = this.reconciler.effects.visionRadius(parent, base);
+    // Secondary and auxiliary lights are fixtures, not a token's eyes
+    const eyes = !hasLight || (config.lightType ?? "PRIMARY") === "PRIMARY";
+    const radius = this.reconciler.effects.visionRadius(parent, base, eyes);
     return { radius, visible: isShown(parent) && radius > 0 };
   }
 

@@ -1,7 +1,7 @@
 import { Item, Vector2 } from "@owlbear-rodeo/sdk";
 import { getPluginId } from "../../util/getPluginId";
 import { getMetadata } from "../../util/getMetadata";
-import { SensesConfig } from "../../types/SensesConfig";
+import { SenseKey, SensesConfig } from "../../types/SensesConfig";
 
 /** Conditions read from attachment names that change how a token sees */
 export type Condition =
@@ -64,6 +64,8 @@ const EMITTERS: Record<string, Emitter> = {
 const DARKNESS_RADIUS = 15;
 
 export const SENSES_KEY = getPluginId("senses");
+/** Height level for a named light item, e.g. a lantern hung overhead */
+export const GLOW_KEY = getPluginId("glow");
 export const INVISIBLE_HIDDEN_KEY = getPluginId("invisible-hidden");
 
 export function normalizeName(name: string) {
@@ -77,8 +79,29 @@ export function isDarknessSource(item: Item) {
   return item.type === "IMAGE" && normalizeName(item.name) === "darkness";
 }
 
+/** Scene metadata: "lit" when the whole scene is in daylight or other light */
+export const SCENE_LIGHTING_KEY = getPluginId("scene-lighting");
+export type SceneLighting = "lit" | "dark";
+
+export function readLighting(value: unknown): SceneLighting {
+  return value === "lit" ? "lit" : "dark";
+}
+
+// Eyes see everything in line of sight in a lit scene
+const LIT_SIGHT_FEET = 2000;
+// A player token always sees its own space, so it can spot lit areas in the dark
+const EYE_FEET = 2.5;
+
+export function hasPlayerVision(item: Item) {
+  if (!(SENSES_KEY in item.metadata)) {
+    return false;
+  }
+  const config = getMetadata<SensesConfig>(item.metadata, SENSES_KEY, {});
+  return config.playerVision !== false;
+}
+
 export function hasVision(item: Item) {
-  return getPluginId("light") in item.metadata || SENSES_KEY in item.metadata;
+  return getPluginId("light") in item.metadata || hasPlayerVision(item);
 }
 
 /** Shown to players, or hidden only because of the Invisible effect */
@@ -96,13 +119,20 @@ export class EffectsState {
   // Fixed rules distances are in feet
   pxPerFoot: number;
   role: "GM" | "PLAYER";
+  lighting: SceneLighting;
 
-  constructor(items: Item[], grid: GridInfo, role: "GM" | "PLAYER") {
+  constructor(
+    items: Item[],
+    grid: GridInfo,
+    role: "GM" | "PLAYER",
+    lighting: SceneLighting = "dark"
+  ) {
     this.pxPerUnit = grid.dpi / (grid.multiplier || 5);
     const unit = grid.unit.toLowerCase();
     const feetPerUnit = unit === "m" ? 3.28084 : unit === "km" ? 3280.84 : unit === "mi" ? 5280 : 1;
     this.pxPerFoot = this.pxPerUnit / feetPerUnit;
     this.role = role;
+    this.lighting = lighting;
     for (const item of items) {
       this.items.set(item.id, item);
     }
@@ -112,7 +142,12 @@ export class EffectsState {
       }
       const name = normalizeName(item.name);
       const parent = item.attachedTo ? this.items.get(item.attachedTo) : undefined;
-      const host = parent ?? item;
+      // Tokens carry lights attached to them; a candle attached to a table
+      // prop still shines from where the candle sits.
+      const carried =
+        parent !== undefined &&
+        (parent.layer === "CHARACTER" || parent.layer === "MOUNT");
+      const host = carried ? parent : item;
 
       const condition = CONDITIONS[name];
       if (condition && parent) {
@@ -148,7 +183,7 @@ export class EffectsState {
   }
 
   /** Senses converted to pixels */
-  senses(item: Item): Required<SensesConfig> {
+  senses(item: Item): Record<SenseKey, number> {
     const config = getMetadata<SensesConfig>(item.metadata, SENSES_KEY, {});
     const px = (value: unknown) =>
       typeof value === "number" && value > 0 ? value * this.pxPerUnit : 0;
@@ -180,8 +215,11 @@ export class EffectsState {
     };
   }
 
-  /** Vision range of a token after senses and effects, in pixels */
-  visionRadius(item: Item, base: number) {
+  /**
+   * Vision range of a token after senses and effects, in pixels.
+   * `eyes` is false for environment lights, which scene lighting doesn't extend.
+   */
+  visionRadius(item: Item, base: number, eyes = true) {
     if (this.has(item, "dead") || this.has(item, "unconscious")) {
       return 0;
     }
@@ -194,8 +232,12 @@ export class EffectsState {
       return Math.max(nonSight, s.devilsSight, s.truesight);
     }
     const carried = this.emitter(item);
+    const lit = eyes && this.lighting === "lit" ? LIT_SIGHT_FEET * this.pxPerFoot : 0;
+    const eye = hasPlayerVision(item) ? EYE_FEET * this.pxPerFoot : 0;
     return Math.max(
       base,
+      lit,
+      eye,
       s.darkvision,
       s.devilsSight,
       s.truesight,

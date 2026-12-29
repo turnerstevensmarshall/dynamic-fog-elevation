@@ -31,7 +31,7 @@ export function createUvttMenu() {
           item.id
         )}`,
         width: 280,
-        height: 330,
+        height: 360,
         anchorElementId: elementId,
       });
     },

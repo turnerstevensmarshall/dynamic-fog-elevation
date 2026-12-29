@@ -2,7 +2,13 @@ import { Patcher } from "./Patcher";
 import { Reactor } from "./Reactor";
 import OBR, { Item } from "@owlbear-rodeo/sdk";
 import { CanvasKit } from "canvaskit-wasm";
-import { EffectsState, GridInfo } from "../effects/EffectsState";
+import {
+  EffectsState,
+  GridInfo,
+  readLighting,
+  SCENE_LIGHTING_KEY,
+  SceneLighting,
+} from "../effects/EffectsState";
 
 /**
  * The Reconciler is responsible for hooking into the shared scene item
@@ -26,6 +32,7 @@ export class Reconciler {
   // Bumped on every item event so a slow refresh can't apply older items
   private revision = 0;
   private role: "GM" | "PLAYER" = "PLAYER";
+  private lighting: SceneLighting = "dark";
   private listeners: ((items: Item[], effects: EffectsState) => void)[] = [];
 
   // Effects from attachments, senses and darkness for the latest items
@@ -48,6 +55,13 @@ export class Reconciler {
       }),
       OBR.scene.onReadyChange(this.handleSceneReady),
       OBR.scene.grid.onChange(() => this.refresh()),
+      OBR.scene.onMetadataChange((metadata) => {
+        const lighting = readLighting(metadata[SCENE_LIGHTING_KEY]);
+        if (lighting !== this.lighting) {
+          this.lighting = lighting;
+          this.refresh();
+        }
+      }),
       OBR.player.onChange((player) => {
         if (player.role !== this.role) {
           this.role = player.role;
@@ -63,12 +77,14 @@ export class Reconciler {
   }
 
   private async updateGrid() {
-    const [dpi, scale, role] = await Promise.all([
+    const [dpi, scale, role, metadata] = await Promise.all([
       OBR.scene.grid.getDpi(),
       OBR.scene.grid.getScale(),
       OBR.player.getRole(),
+      OBR.scene.getMetadata(),
     ]);
     this.role = role;
+    this.lighting = readLighting(metadata[SCENE_LIGHTING_KEY]);
     this.grid = {
       dpi,
       multiplier: scale.parsed.multiplier,
@@ -120,7 +136,7 @@ export class Reconciler {
    * Spread that diff through the registered reactors
    */
   private reconcile = (items: Item[]) => {
-    this.effects = new EffectsState(items, this.grid, this.role);
+    this.effects = new EffectsState(items, this.grid, this.role, this.lighting);
     for (const reactor of this.reactors) {
       this.processReactor(reactor, items);
     }

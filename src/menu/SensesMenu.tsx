@@ -10,7 +10,7 @@ import OBR, { GridScale, Item } from "@owlbear-rodeo/sdk";
 import { useEffect, useState } from "react";
 import { getPluginId } from "../util/getPluginId";
 import { getMetadata } from "../util/getMetadata";
-import { SENSE_KEYS, SensesConfig } from "../types/SensesConfig";
+import { SENSE_KEYS, SenseKey, SensesConfig } from "../types/SensesConfig";
 import NumberField from "./util/NumberField";
 
 const SmallLabel = styled(FormLabel)({
@@ -68,24 +68,28 @@ export function SensesMenu() {
   }
 
   const first = items[0];
-  const enabled = first ? SENSES_KEY in first.metadata : false;
   const config = first
     ? getMetadata<SensesConfig>(first.metadata, SENSES_KEY, {})
     : {};
+  const enabled = first
+    ? SENSES_KEY in first.metadata && config.playerVision !== false
+    : false;
 
   async function handleEnabled(value: boolean) {
     await OBR.scene.items.updateItems(items ?? [], (items) => {
       for (const item of items) {
-        if (value) {
-          item.metadata[SENSES_KEY] = { ...config };
-        } else {
-          delete item.metadata[SENSES_KEY];
-        }
+        const current = getMetadata<SensesConfig>(
+          item.metadata,
+          SENSES_KEY,
+          {}
+        );
+        // Keep the senses when vision is turned off so NPCs remember them
+        item.metadata[SENSES_KEY] = { ...current, playerVision: value };
       }
     });
   }
 
-  async function handleChange(key: keyof SensesConfig, value: number) {
+  async function handleChange(key: SenseKey, value: number) {
     await OBR.scene.items.updateItems(items ?? [], (items) => {
       for (const item of items) {
         const current = getMetadata<SensesConfig>(
@@ -94,6 +98,10 @@ export function SensesMenu() {
           {}
         );
         const next: SensesConfig = { ...current };
+        if (!(SENSES_KEY in item.metadata)) {
+          // Recording senses doesn't grant players this token's view
+          next.playerVision = false;
+        }
         if (value > 0) {
           next[key] = value;
         } else {
@@ -127,7 +135,6 @@ export function SensesMenu() {
               variant="outlined"
               size="small"
               autoComplete="off"
-              disabled={!enabled}
               value={config[key] ?? 0}
               min={0}
               step={scale.parsed.multiplier}

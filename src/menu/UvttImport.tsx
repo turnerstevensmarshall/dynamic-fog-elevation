@@ -25,6 +25,7 @@ export function UvttImport() {
     lights: true,
     fitGrid: true,
     replace: true,
+    lighting: true,
   });
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,10 @@ export function UvttImport() {
     setBusy(true);
     try {
       const result = await importUvtt(mapId, file.data, options);
-      const summary = `Imported ${result.walls} walls, ${result.doors} doors, ${result.lights} lights`;
+      const lit = result.sceneLighting
+        ? `; scene set to ${result.sceneLighting === "lit" ? "Lit" : "Dark"} (${result.lightingReason})`
+        : "";
+      const summary = `Imported ${result.walls} walls, ${result.doors} doors, ${result.lights} lights${lit}`;
       await OBR.notification.show(summary, "SUCCESS");
       await OBR.popover.close(getPluginId("uvtt-import"));
     } catch (error) {
@@ -67,7 +71,7 @@ export function UvttImport() {
     }
   }
 
-  function toggle(key: keyof UvttOptions, label: string) {
+  function toggle(key: Exclude<keyof UvttOptions, "setting">, label: string) {
     return (
       <FormControlLabel
         control={
@@ -103,6 +107,7 @@ export function UvttImport() {
         {toggle("lights", "Lights")}
         {toggle("fitGrid", "Fit map grid to file")}
         {toggle("replace", "Replace previous import")}
+        {toggle("lighting", "Scene lighting from file")}
       </Stack>
       <Typography variant="caption" color="text.secondary" minHeight={20}>
         {status}

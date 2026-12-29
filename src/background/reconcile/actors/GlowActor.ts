@@ -5,7 +5,7 @@ import { LightConfig } from "../../../types/LightConfig";
 import { getMetadata } from "../../../util/getMetadata";
 import { getPluginId } from "../../../util/getPluginId";
 import { getElevation } from "../../../util/getElevation";
-import { isShown } from "../../effects/EffectsState";
+import { GLOW_KEY, isShown } from "../../effects/EffectsState";
 
 /**
  * Light shed by a named item (Torch, Lantern, Light, Faerie Fire...).
@@ -57,7 +57,8 @@ export class GlowActor extends Actor {
       getPluginId("light"),
       {}
     );
-    const elevation = getElevation(config.elevation);
+    const glow = getMetadata<{ elevation?: number }>(parent.metadata, GLOW_KEY, {});
+    const elevation = getElevation(config.elevation ?? glow.elevation);
     const radius = emitter?.radius ?? 0;
     const angle = emitter?.angle ?? 360;
     const visible = isShown(parent) && radius > 0;

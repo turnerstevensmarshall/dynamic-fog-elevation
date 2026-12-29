@@ -5,6 +5,8 @@ import { createLightMenu } from "./createLightMenu";
 import { createWallMenu } from "./createWallMenu";
 import { createUvttMenu } from "./createUvttMenu";
 import { createUvttAutoImport } from "./createUvttAutoImport";
+import { createSceneLighting } from "./createSceneLighting";
+import { createTokenSenses } from "./createTokenSenses";
 import { createDoorMode } from "./createDoorMode";
 import { Reconciler } from "./reconcile/Reconciler";
 import { LightReactor } from "./reconcile/reactors/LightReactor";
@@ -35,6 +37,8 @@ async function init() {
   createWallMenu();
   createUvttMenu();
   createUvttAutoImport();
+  createSceneLighting();
+  createTokenSenses();
   createLineMode();
   createDoorMode(CanvasKit);
   reconciler = new Reconciler(CanvasKit);
