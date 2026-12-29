@@ -60,16 +60,18 @@ export abstract class Reactor {
   /**
    * A check to see whether an incoming item should be added to the updated list.
    * By default a simple comparison of OBR items using the lastModified property
-   * is used.
+   * is used, along with the actor's own check for changes from other items.
    */
   diff(a: Item, b: Item) {
+    let modified = false;
     try {
       const aLastMod = new Date(a.lastModified).valueOf();
       const bLastMod = new Date(b.lastModified).valueOf();
-      return aLastMod !== bLastMod;
+      modified = aLastMod !== bLastMod;
     } catch {
-      return false;
+      modified = false;
     }
+    return modified || (this.actors.get(b.id)?.isStale?.(b) ?? false);
   }
 
   /**

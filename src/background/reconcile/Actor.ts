@@ -17,4 +17,7 @@ export abstract class Actor {
 
   abstract delete(): void;
   abstract update(parent: Item): void;
+
+  /** Whether the actor needs an update even though its parent is unchanged */
+  isStale?(parent: Item): boolean;
 }

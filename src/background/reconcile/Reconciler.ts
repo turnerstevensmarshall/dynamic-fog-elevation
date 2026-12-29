@@ -2,6 +2,7 @@ import { Patcher } from "./Patcher";
 import { Reactor } from "./Reactor";
 import OBR, { Item } from "@owlbear-rodeo/sdk";
 import { CanvasKit } from "canvaskit-wasm";
+import { EffectsState, GridInfo } from "../effects/EffectsState";
 
 /**
  * The Reconciler is responsible for hooking into the shared scene item
@@ -21,6 +22,14 @@ export class Reconciler {
   CanvasKit: CanvasKit;
   private reactors: Reactor[] = [];
   private prevItems: Map<string, Item> = new Map();
+  private grid: GridInfo = { dpi: 150, multiplier: 5, unit: "ft" };
+  // Bumped on every item event so a slow refresh can't apply older items
+  private revision = 0;
+  private role: "GM" | "PLAYER" = "PLAYER";
+  private listeners: ((items: Item[], effects: EffectsState) => void)[] = [];
+
+  // Effects from attachments, senses and darkness for the latest items
+  effects: EffectsState = new EffectsState([], this.grid, this.role);
 
   // Subscriptions that need to be cleaned up later
   private subscriptions: VoidFunction[] = [];
@@ -33,9 +42,54 @@ export class Reconciler {
     this.CanvasKit = CanvasKit;
     OBR.scene.isReady().then(this.handleSceneReady);
     this.subscriptions.push(
-      OBR.scene.items.onChange(this.reconcile),
-      OBR.scene.onReadyChange(this.handleSceneReady)
+      OBR.scene.items.onChange((items) => {
+        this.revision++;
+        this.reconcile(items);
+      }),
+      OBR.scene.onReadyChange(this.handleSceneReady),
+      OBR.scene.grid.onChange(() => this.refresh()),
+      OBR.player.onChange((player) => {
+        if (player.role !== this.role) {
+          this.role = player.role;
+          this.refresh();
+        }
+      })
     );
+  }
+
+  /** Called after every reconcile with the shared items and their effects */
+  onReconciled(listener: (items: Item[], effects: EffectsState) => void) {
+    this.listeners.push(listener);
+  }
+
+  private async updateGrid() {
+    const [dpi, scale, role] = await Promise.all([
+      OBR.scene.grid.getDpi(),
+      OBR.scene.grid.getScale(),
+      OBR.player.getRole(),
+    ]);
+    this.role = role;
+    this.grid = {
+      dpi,
+      multiplier: scale.parsed.multiplier,
+      unit: scale.parsed.unit,
+    };
+  }
+
+  /** Re-run every reactor against fresh items, picking up grid and role changes */
+  private async refresh() {
+    const revision = ++this.revision;
+    if (!(await OBR.scene.isReady())) {
+      return;
+    }
+    await this.updateGrid();
+    const items = await OBR.scene.items.getItems();
+    if (revision === this.revision && (await OBR.scene.isReady())) {
+      this.reconcile(items);
+    } else if (this.prevItems.size > 0) {
+      // A newer item event already reconciled; reapply it with the new grid/role
+      this.reconcile([...this.prevItems.values()]);
+    }
   }
 
   delete() {
@@ -51,7 +105,7 @@ export class Reconciler {
   private handleSceneReady = (ready: boolean) => {
     this.patcher.setReady(ready);
     if (ready) {
-      OBR.scene.items.getItems().then(this.reconcile);
+      this.refresh();
     } else {
       // Clear reactors when scene swaps
       for (const reactor of this.reactors) {
@@ -66,6 +120,7 @@ export class Reconciler {
    * Spread that diff through the registered reactors
    */
   private reconcile = (items: Item[]) => {
+    this.effects = new EffectsState(items, this.grid, this.role);
     for (const reactor of this.reactors) {
       this.processReactor(reactor, items);
     }
@@ -75,6 +130,10 @@ export class Reconciler {
     this.prevItems.clear();
     for (const item of items) {
       this.prevItems.set(item.id, item);
+    }
+
+    for (const listener of this.listeners) {
+      listener(items, this.effects);
     }
   };
 
@@ -143,7 +202,9 @@ export class Reconciler {
 
     for (const id of deletedIds) {
       const prev = this.prevItems.get(id);
-      if (prev && reactor.filter(prev)) {
+      // Filters can depend on other items (attachments) so use the actor
+      // to tell whether this item was being tracked
+      if (prev && reactor.has(id)) {
         deleted.push(prev);
       }
     }

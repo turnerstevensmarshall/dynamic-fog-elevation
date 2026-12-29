@@ -5,10 +5,15 @@ import { LightConfig } from "../../../types/LightConfig";
 import { getMetadata } from "../../../util/getMetadata";
 import { getPluginId } from "../../../util/getPluginId";
 import { getElevation } from "../../../util/getElevation";
+import { isShown } from "../../effects/EffectsState";
 
+const DEFAULT_LIGHT = buildLight().build();
+
+/** Token vision: its light settings combined with senses and effects */
 export class LightActor extends Actor {
   // ID of the current light item
   private light: string;
+  private key = "";
   constructor(reconciler: Reconciler, parent: Item) {
     super(reconciler);
     const item = this.parentToLight(parent);
@@ -20,12 +25,12 @@ export class LightActor extends Actor {
     this.reconciler.patcher.deleteItems(this.light);
   }
 
+  isStale(parent: Item) {
+    return this.getKey(parent) !== this.key;
+  }
+
   update(parent: Item) {
-    const config = getMetadata<LightConfig>(
-      parent.metadata,
-      getPluginId("light"),
-      {}
-    );
+    const config = this.getConfig(parent);
     this.reconciler.patcher.updateItems([
       this.light,
       (item) => {
@@ -36,18 +41,36 @@ export class LightActor extends Actor {
     ]);
   }
 
-  private parentToLight(parent: Item) {
-    const config = getMetadata<LightConfig>(
+  private getConfig(parent: Item) {
+    return getMetadata<LightConfig>(
       parent.metadata,
       getPluginId("light"),
       {}
     );
+  }
+
+  private getVision(parent: Item) {
+    const hasLight = getPluginId("light") in parent.metadata;
+    const config = this.getConfig(parent);
+    const base = hasLight
+      ? config.attenuationRadius ?? DEFAULT_LIGHT.attenuationRadius
+      : 0;
+    const radius = this.reconciler.effects.visionRadius(parent, base);
+    return { radius, visible: isShown(parent) && radius > 0 };
+  }
+
+  private getKey(parent: Item) {
+    const { radius, visible } = this.getVision(parent);
+    return `${radius}|${visible}`;
+  }
+
+  private parentToLight(parent: Item) {
+    const config = this.getConfig(parent);
     const light = buildLight()
       .attachedTo(parent.id)
       .position(parent.position)
       .rotation(parent.rotation)
-      .visible(parent.visible)
-      .disableAttachmentBehavior(["SCALE", "COPY"])
+      .disableAttachmentBehavior(["SCALE", "COPY", "VISIBLE"])
       .build();
 
     this.applyLightConfig(parent, light, config);
@@ -56,11 +79,24 @@ export class LightActor extends Actor {
   }
 
   private applyLightConfig(parent: Item, light: Light, config: LightConfig) {
-    if (
-      config.attenuationRadius !== undefined &&
-      config.attenuationRadius !== light.attenuationRadius
-    ) {
-      light.attenuationRadius = config.attenuationRadius;
+    if (!(getPluginId("light") in parent.metadata)) {
+      // Senses only tokens use the same defaults as Add Light
+      config = {
+        sourceRadius: 25,
+        falloff: 0.2,
+        innerAngle: 360,
+        outerAngle: 360,
+        lightType: "PRIMARY",
+        rotation: 0,
+      };
+    }
+    const { radius, visible } = this.getVision(parent);
+    this.key = `${radius}|${visible}`;
+    if (light.visible !== visible) {
+      light.visible = visible;
+    }
+    if (radius > 0 && radius !== light.attenuationRadius) {
+      light.attenuationRadius = radius;
     }
     if (
       config.sourceRadius !== undefined &&

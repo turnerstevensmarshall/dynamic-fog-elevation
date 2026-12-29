@@ -10,6 +10,8 @@ export class Patcher {
   private deletions: string[] = [];
   private updates: Map<string, ((item: Item) => void)[]> = new Map();
   private ready = false;
+  // Batches run one after another so a later batch can't race an earlier one
+  private queue: Promise<void> = Promise.resolve();
 
   setReady(ready: boolean) {
     this.ready = ready;
@@ -46,33 +48,36 @@ export class Patcher {
   /**
    * Submit all staged changes to the OBR local scene
    */
-  async submitChanges() {
-    if (this.deletions.length > 0) {
-      if (this.ready) {
-        await OBR.scene.local.deleteItems(this.deletions);
-      }
-      this.deletions = [];
+  submitChanges() {
+    const deletions = this.deletions;
+    const additions = this.additions;
+    const updates = this.updates;
+    const ready = this.ready;
+    this.deletions = [];
+    this.additions = [];
+    this.updates = new Map();
+    if (!ready) {
+      return this.queue;
     }
-    if (this.additions.length > 0) {
-      if (this.ready) {
-        await OBR.scene.local.addItems(this.additions);
-      }
-      this.additions = [];
-    }
-    if (this.updates.size > 0) {
-      if (this.ready) {
-        await OBR.scene.local.updateItems([...this.updates.keys()], (items) => {
-          for (const item of items) {
-            const updates = this.updates.get(item.id);
-            if (updates) {
-              for (const update of updates) {
+    this.queue = this.queue
+      .then(async () => {
+        if (deletions.length > 0) {
+          await OBR.scene.local.deleteItems(deletions);
+        }
+        if (additions.length > 0) {
+          await OBR.scene.local.addItems(additions);
+        }
+        if (updates.size > 0) {
+          await OBR.scene.local.updateItems([...updates.keys()], (items) => {
+            for (const item of items) {
+              for (const update of updates.get(item.id) ?? []) {
                 update(item);
               }
             }
-          }
-        });
-      }
-      this.updates.clear();
-    }
+          });
+        }
+      })
+      .catch((error) => console.error("Dynamic Fog: local update failed", error));
+    return this.queue;
   }
 }

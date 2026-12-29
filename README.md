@@ -42,6 +42,35 @@ and the item is removed.
 This replaces the official Dynamic Fog extension and uses the same saved data, so
 existing walls and lights carry over. Do not enable both in the same room.
 
+## Senses and Effects
+
+Right-click a character token and open **Senses** to turn on **Player vision**
+and set ranges for Darkvision, Blindsight, Truesight, Tremorsense and Devil's
+Sight (in the grid's units). A token's vision is the largest of its light range,
+its senses and any light it carries.
+
+Attachments change vision by name (case and spacing don't matter):
+
+| Attachment | Effect |
+| --- | --- |
+| **Blinded** | Only Blindsight and Tremorsense work |
+| **Unconscious**, **Dead** | No vision |
+| **Invisible** | The GM's client hides the token from players unless Faerie Fire is on it or a token with Truesight is in range; removing it reveals the token again |
+| **Faerie Fire** | The target glows (10 ft) so it shows in the dark when a player has line of sight |
+| **Darkness** | 15 ft of magical darkness around the item. Tokens inside only use Blindsight, Tremorsense, Devil's Sight and Truesight. It is opaque to players unless a token with Devil's Sight or Truesight is in range, and faint for the GM |
+
+Light-source items shed light whether they are attached to a token or placed on
+their own as props: **Candle** (10 ft), **Torch** (40 ft), **Lamp** (45 ft),
+**Lantern** / **Hooded Lantern** (60 ft), **Bullseye Lantern** (120 ft cone),
+**Light** / **Continual Flame** (40 ft), **Dancing Lights** (10 ft) and
+**Daylight** (120 ft). These are secondary lights, so they show only where a
+player token can see them. A carried light also extends its bearer's vision.
+Hidden light and Darkness items do nothing until revealed, and magical darkness
+puts out the light items inside it. Vision is shared by the party, as it is in
+Dynamic Fog itself.
+
+Any image can still be given a custom light with **Add Light**.
+
 ## Install
 
 In Owlbear Rodeo, open **Extensions**, choose **Add Custom Extension**, and paste:

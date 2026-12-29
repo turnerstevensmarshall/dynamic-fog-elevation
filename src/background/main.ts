@@ -13,6 +13,10 @@ import { DoorReactor } from "./reconcile/reactors/DoorReactor";
 import { WallReactor } from "./reconcile/reactors/WallReactor";
 import { initOverlay } from "./overlay";
 import { createLineMode } from "./createLineMode";
+import { createSensesMenu } from "./createSensesMenu";
+import { GlowReactor } from "./reconcile/reactors/GlowReactor";
+import { DarknessReactor } from "./reconcile/reactors/DarknessReactor";
+import { syncInvisibility } from "./effects/syncInvisibility";
 
 async function waitUntilOBRReady() {
   return new Promise<void>((resolve) => {
@@ -27,6 +31,7 @@ async function init() {
   const CanvasKit = await CanvasKitInit({ locateFile: () => wasm });
   await waitUntilOBRReady();
   createLightMenu();
+  createSensesMenu();
   createWallMenu();
   createUvttMenu();
   createUvttAutoImport();
@@ -37,6 +42,9 @@ async function init() {
   reconciler.register(new SelfLightReactor(reconciler));
   reconciler.register(new DoorReactor(reconciler));
   reconciler.register(new WallReactor(reconciler));
+  reconciler.register(new GlowReactor(reconciler));
+  reconciler.register(new DarknessReactor(reconciler));
+  reconciler.onReconciled(syncInvisibility);
   initOverlay(reconciler);
 }
 
