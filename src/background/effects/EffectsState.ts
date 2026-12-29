@@ -46,6 +46,9 @@ const CONDITIONS: Record<string, Condition> = {
 const EMITTERS: Record<string, Emitter> = {
   candle: { radius: 10 },
   torch: { radius: 40 },
+  bonfire: { radius: 40 },
+  createbonfire: { radius: 40 },
+  campfire: { radius: 40 },
   lamp: { radius: 45 },
   lantern: { radius: 60 },
   hoodedlantern: { radius: 60 },

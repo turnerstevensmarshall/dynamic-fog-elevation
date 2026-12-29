@@ -60,7 +60,8 @@ Attachments change vision by name (case and spacing don't matter):
 | **Darkness** | 15 ft of magical darkness around the item. Tokens inside only use Blindsight, Tremorsense, Devil's Sight and Truesight. It is opaque to players unless a token with Devil's Sight or Truesight is in range, and faint for the GM |
 
 Light-source items shed light whether they are attached to a token or placed on
-their own as props: **Candle** (10 ft), **Torch** (40 ft), **Lamp** (45 ft),
+their own as props: **Candle** (10 ft), **Torch** (40 ft), **Bonfire** / **Create Bonfire** /
+**Campfire** (40 ft), **Lamp** (45 ft),
 **Lantern** / **Hooded Lantern** (60 ft), **Bullseye Lantern** (120 ft cone),
 **Light** / **Continual Flame** (40 ft), **Dancing Lights** (10 ft) and
 **Daylight** (120 ft). These are secondary lights, so they show only where a
