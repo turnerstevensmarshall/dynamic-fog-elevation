@@ -7,7 +7,8 @@ import { getPluginId } from "../../../util/getPluginId";
 import { getElevation } from "../../../util/getElevation";
 import { isShown } from "../../effects/EffectsState";
 
-const DEFAULT_LIGHT = buildLight().build();
+// buildLight()'s default range. Builders need OBR to be ready, so it can't be built at import time.
+const DEFAULT_ATTENUATION_RADIUS = 12 * 150;
 
 /** Token vision: its light settings combined with senses and effects */
 export class LightActor extends Actor {
@@ -53,7 +54,7 @@ export class LightActor extends Actor {
     const hasLight = getPluginId("light") in parent.metadata;
     const config = this.getConfig(parent);
     const base = hasLight
-      ? config.attenuationRadius ?? DEFAULT_LIGHT.attenuationRadius
+      ? config.attenuationRadius ?? DEFAULT_ATTENUATION_RADIUS
       : 0;
     // Secondary and auxiliary lights are fixtures, not a token's eyes
     const eyes = !hasLight || (config.lightType ?? "PRIMARY") === "PRIMARY";
