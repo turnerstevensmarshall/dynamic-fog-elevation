@@ -3,7 +3,7 @@ import { HIDDEN_NAME_KEY, HiddenName } from "./createNameMenu";
 
 /**
  * A hidden name is cleared from the token, which everyone shares, so the GM
- * gets a faded local copy under the token that only their screen draws.
+ * gets a local copy under the token that only their screen draws.
  */
 export function createHiddenNameLabels() {
   // Token ID -> the GM's local label for it
@@ -17,7 +17,7 @@ export function createHiddenNameLabels() {
   }
 
   function keyOf(token: Image, name: string) {
-    return `${name}|${token.scale.x}|${token.scale.y}`;
+    return `${name}|${token.position.x}|${token.position.y}|${token.scale.x}|${token.scale.y}`;
   }
 
   async function sync(items: Item[]) {
@@ -47,15 +47,13 @@ export function createHiddenNameLabels() {
         continue;
       }
       const bounds = await OBR.scene.items.getItemBounds([tokenId]);
+      // Not attached: Owlbear dims what's attached to a hidden NPC token for
+      // the GM. The label is redrawn whenever the token moves instead.
       const label = buildLabel()
         .plainText(name)
         .position({ x: bounds.center.x, y: bounds.max.y })
         .pointerDirection("UP")
         .pointerHeight(0)
-        .backgroundOpacity(0.35)
-        .fillOpacity(0.7)
-        .attachedTo(tokenId)
-        .disableAttachmentBehavior(["VISIBLE", "COPY", "SCALE"])
         .locked(true)
         .disableHit(true)
         .name(`${name} (name hidden from players)`)
