@@ -61,10 +61,16 @@ export function WallMenu() {
     const elevation = getElevation(value);
     await OBR.scene.items.updateItems(items ?? [], (items) => {
       for (const item of items) {
-        if (elevation === 0) {
+        const { elevation: _old, ...rest } = getMetadata<WallConfig>(
+          item.metadata,
+          getPluginId("wall"),
+          {}
+        );
+        if (elevation === 0 && Object.keys(rest).length === 0) {
           delete item.metadata[getPluginId("wall")];
         } else {
-          item.metadata[getPluginId("wall")] = { elevation };
+          item.metadata[getPluginId("wall")] =
+            elevation === 0 ? rest : { ...rest, elevation };
         }
       }
     });

@@ -1,4 +1,4 @@
-import { buildWall, isWall, Item, Vector2, Wall } from "@owlbear-rodeo/sdk";
+import { buildWall, isCurve, isWall, Item, Vector2, Wall } from "@owlbear-rodeo/sdk";
 import { Actor } from "../Actor";
 import { Reconciler } from "../Reconciler";
 import { Drawing, isDrawing } from "../../../types/Drawing";
@@ -36,11 +36,7 @@ export class WallActor extends Actor {
       return;
     }
     const prev = this.walls;
-    const next = WallHelpers.drawingToPolylines(
-      parent,
-      this.reconciler.CanvasKit,
-      this.door.getDoors()
-    );
+    const next = this.drawingPolylines(parent);
     if (prev.length < next.length) {
       // Need to add more walls as there are new contours
       for (let i = prev.length; i < next.length; i++) {
@@ -72,6 +68,32 @@ export class WallActor extends Actor {
     }
   }
 
+  private isOneSided(drawing: Drawing) {
+    const config = getMetadata<WallConfig>(
+      drawing.metadata,
+      getPluginId("wall"),
+      {}
+    );
+    return config.oneSided === true && isCurve(drawing);
+  }
+
+  /**
+   * A one-sided wall (a tall prop's outline) is the curve's own points rather
+   * than its stroked outline, so light reaches the prop from the side it
+   * faces and only casts a shadow beyond it. The shadowed side follows the
+   * point order, which Session Prep sets.
+   */
+  private drawingPolylines(drawing: Drawing): Vector2[][] {
+    if (this.isOneSided(drawing) && isCurve(drawing)) {
+      return drawing.points.length > 1 ? [drawing.points] : [];
+    }
+    return WallHelpers.drawingToPolylines(
+      drawing,
+      this.reconciler.CanvasKit,
+      this.door.getDoors()
+    );
+  }
+
   private getDrawingElevation(drawing: Drawing) {
     const config = getMetadata<WallConfig>(
       drawing.metadata,
@@ -82,13 +104,8 @@ export class WallActor extends Actor {
   }
 
   private drawingToWalls(drawing: Drawing): Wall[] {
-    const doors = this.door.getDoors();
     const walls: Wall[] = [];
-    const polylines = WallHelpers.drawingToPolylines(
-      drawing,
-      this.reconciler.CanvasKit,
-      doors
-    );
+    const polylines = this.drawingPolylines(drawing);
     for (const polyline of polylines) {
       walls.push(this.polylineToWall(drawing, polyline));
     }
@@ -104,6 +121,7 @@ export class WallActor extends Actor {
       .scale(drawing.scale)
       .disableAttachmentBehavior(["VISIBLE", "COPY"])
       .zIndex(this.getDrawingElevation(drawing))
+      .doubleSided(!this.isOneSided(drawing))
       .build();
     return wall;
   }
