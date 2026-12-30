@@ -17,6 +17,7 @@ import { initOverlay } from "./overlay";
 import { createLineMode } from "./createLineMode";
 import { createSensesMenu } from "./createSensesMenu";
 import { createNameMenu } from "./createNameMenu";
+import { createHiddenNameLabels } from "./createHiddenNameLabels";
 import { GlowReactor } from "./reconcile/reactors/GlowReactor";
 import { DarknessReactor } from "./reconcile/reactors/DarknessReactor";
 import { syncInvisibility } from "./effects/syncInvisibility";
@@ -36,6 +37,7 @@ async function init() {
   createLightMenu();
   createSensesMenu();
   createNameMenu();
+  createHiddenNameLabels();
   createWallMenu();
   createUvttMenu();
   createUvttAutoImport();

@@ -4,12 +4,12 @@ import { getPluginId } from "../util/getPluginId";
 import hideIcon from "../assets/name-hide.svg";
 import showIcon from "../assets/name-show.svg";
 
-/** The label text a token had before the GM hid it */
-const HIDDEN_NAME_KEY = getPluginId("hidden-name");
+/** The label text a token had before the GM hid it (also set by Session Prep) */
+export const HIDDEN_NAME_KEY = getPluginId("hidden-name");
 
-interface HiddenName {
+export interface HiddenName {
   plainText: string;
-  richText: Image["text"]["richText"];
+  richText?: Image["text"]["richText"];
 }
 
 const EMPTY_RICH_TEXT: Image["text"]["richText"] = [
@@ -70,7 +70,9 @@ export function createNameMenu() {
           const hidden = item.metadata[HIDDEN_NAME_KEY] as HiddenName | undefined;
           if (hidden) {
             item.text.plainText = hidden.plainText;
-            item.text.richText = hidden.richText;
+            if (hidden.richText) {
+              item.text.richText = hidden.richText;
+            }
           }
           delete item.metadata[HIDDEN_NAME_KEY];
         }
